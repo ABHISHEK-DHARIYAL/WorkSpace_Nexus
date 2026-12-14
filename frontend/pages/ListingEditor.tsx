@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Editor from '../components/editor/Editor';
+import PdfUploadButton from '../components/reader/PdfUploadButton';
 
 // Import split modular components
 import { EditorSidebar } from '../components/editor/EditorSidebar';
@@ -385,6 +386,11 @@ const ListingEditor: React.FC = () => {
             )}
 
             <div className={`flex flex-col transition-all duration-500 ${isZenMode ? 'w-full h-full p-0 max-w-none' : 'mx-auto h-full p-6 lg:p-10 max-w-5xl w-full'}`}>
+              <PdfUploadButton projectId={id!} onAdded={(result) => {
+                setListing(result.listing);
+                setPages((prev) => [...prev, ...result.pages]);
+                setCurrentPageId(result.pages[0].id);
+              }} />
               {currentPageId ? (
                 <motion.div 
                   layout

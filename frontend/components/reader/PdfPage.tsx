@@ -6,8 +6,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 /** Returns the PDF reference if this page was imported from a PDF. */
 export const getPdfRef = (content?: string) => {
-  const m = content?.match(/<div data-pdf="([^"]+)" data-page="(\d+)"><\/div>/);
-  return m ? { id: m[1], page: Number(m[2]) } : null;
+  const m = content?.match(/<div data-pdf="([^"]+)" data-page="(\d+|all)"><\/div>/);
+  return m ? { id: m[1], page: m[2] === 'all' ? ('all' as const) : Number(m[2]) } : null;
 };
 
 // One download per file, shared by all of its pages.
@@ -31,7 +31,7 @@ const loadPdf = (id: string) => {
   return doc;
 };
 
-const PdfPage: React.FC<{ id: string; page: number }> = ({ id, page }) => {
+const PdfSheet: React.FC<{ id: string; page: number }> = ({ id, page }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
@@ -73,6 +73,20 @@ const PdfPage: React.FC<{ id: string; page: number }> = ({ id, page }) => {
     <div ref={boxRef} className="w-full">
       {error && <p role="alert">Could not show this PDF page: {error}. Reload to try again.</p>}
       <canvas ref={canvasRef} className="w-full h-auto bg-white shadow-sm" aria-label={`PDF page ${page}`} />
+    </div>
+  );
+};
+
+/** Shows one sheet, or the whole file as one continuous scrolling page. */
+const PdfPage: React.FC<{ id: string; page: number | 'all' }> = ({ id, page }) => {
+  const [count, setCount] = useState(1);
+  useEffect(() => {
+    if (page === 'all') loadPdf(id).then((doc) => setCount(doc.numPages)).catch(() => {});
+  }, [id, page]);
+  if (page !== 'all') return <PdfSheet id={id} page={page} />;
+  return (
+    <div className="w-full flex flex-col gap-4">
+      {Array.from({ length: count }, (_, i) => <PdfSheet key={`${id}-${i}`} id={id} page={i + 1} />)}
     </div>
   );
 };

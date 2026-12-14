@@ -20,6 +20,7 @@
  * ============================================================================
  */
 
+import PdfUploadButton from '../components/reader/PdfUploadButton';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import api from '../services/api/client';
 import { useDropzone } from 'react-dropzone';
@@ -2170,6 +2171,15 @@ const DocumentWorkspace: React.FC = () => {
                       </button>
                     </div>
 
+                    {selectedProject && (
+                      <div className="flex justify-end">
+                        <PdfUploadButton nexus projectId={selectedProject.id} onAdded={(result) => {
+                          setPages((prev) => [...prev, ...result.pages]);
+                          setProjects((prev) => prev.map((p) => p.id === result.listing.id ? { ...p, ...result.listing } : p));
+                          setSelectedProject((prev: any) => ({ ...prev, ...result.listing }));
+                        }} />
+                      </div>
+                    )}
                     {pagesToRender.length === 0 ? (
                       <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-slate-200 p-8">
                         <FilePlus size={36} className="mx-auto text-[#eee1ba] mb-3" />

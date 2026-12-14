@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import mammoth from "mammoth";
 import { listingService, pageService } from "../di/container";
 
@@ -44,7 +45,7 @@ export class DocParserService {
     originalName: string,
     mimetype: string,
     ownerEmail: string,
-    options?: { workspaceId?: string; addedToNexus?: boolean }
+    options?: { workspaceId?: string; addedToNexus?: boolean; projectId?: string }
   ): Promise<any> {
     if (mimetype === "application/pdf") {
       return this.parsePdf(buffer, originalName, ownerEmail, options);
@@ -60,7 +61,7 @@ export class DocParserService {
     buffer: Buffer,
     originalName: string,
     ownerEmail: string,
-    options?: { workspaceId?: string; addedToNexus?: boolean }
+    options?: { workspaceId?: string; addedToNexus?: boolean; projectId?: string }
   ): Promise<any> {
     const PDFParseClass = getPDFParse();
     if (!PDFParseClass) {
@@ -102,14 +103,18 @@ export class DocParserService {
 
       console.log(`[PDF PERSISTENCE INFO] PDF successfully text-chunked into ${pages.length} logical divisions.`);
 
-      const index = pages.map((p: any, idx: number) => ({
-        title: p.title,
-        pageNumber: p.pageNumber,
-        level: 1,
-        anchorId: `page-${idx}`
-      }));
-
       const listingTitle = originalName.replace(/\.[^/.]+$/, "");
+      // One PDF is one page. The file id is separate so a project can hold several PDFs.
+      const fileId = randomUUID();
+      // The text is kept for search only, capped to stay within Firestore's 1 MiB document limit.
+      const text = pages.map((p: any) => p.content).join("").slice(0, 200000);
+      pages = [{ title: listingTitle, content: `<div data-pdf="${fileId}" data-page="all"></div>${text}`, pageNumber: 1 }];
+      const index = [{ title: listingTitle, pageNumber: 1, level: 1, anchorId: `pdf-${fileId}` }];
+
+      if (options?.projectId) {
+        return this.addPdfToProject(options.projectId, ownerEmail, originalPdf, fileId, pages[0], !!options.addedToNexus);
+      }
+
       const isNexus = options?.addedToNexus === true;
       const workspaceId = options?.workspaceId || "main";
 
@@ -129,7 +134,7 @@ export class DocParserService {
         }
 
         const projectId = listing.id;
-        await PdfFileService.save(projectId, ownerEmail, originalPdf);
+        await PdfFileService.save(fileId, projectId, ownerEmail, originalPdf);
         console.log(`[PDF PERSISTENCE INFO] Created documentNexusDocuments (projectId/documentId: "${projectId}") successfully.`);
 
         // Create the Pages under doc_pages
@@ -139,7 +144,7 @@ export class DocParserService {
           const createdPage = await DocPageService.create({
             projectId: projectId,
             title: page.title,
-            content: `<div data-pdf="${projectId}" data-page="${page.pageNumber}"></div>${page.content}`,
+            content: page.content,
             pageNumber: page.pageNumber
           });
 
@@ -199,7 +204,7 @@ export class DocParserService {
         }
 
         const projectId = listing.id;
-        await PdfFileService.save(projectId, ownerEmail, originalPdf);
+        await PdfFileService.save(fileId, projectId, ownerEmail, originalPdf);
         console.log(`[PDF PERSISTENCE INFO] Created workspaceHubProjects (projectId: "${projectId}") successfully.`);
 
         const createdPages = [];
@@ -208,7 +213,7 @@ export class DocParserService {
           const createdPage = await pageService.create({
             listingId: projectId,
             title: page.title,
-            content: `<div data-pdf="${projectId}" data-page="${page.pageNumber}"></div>${page.content}`,
+            content: page.content,
             pageNumber: page.pageNumber
           });
 
@@ -241,6 +246,29 @@ export class DocParserService {
     }
   }
 
+  /** Adds a PDF as one new page of a project the user already owns. */
+  private static async addPdfToProject(
+    projectId: string, owner: string, file: Buffer, fileId: string,
+    page: { title: string; content: string }, nexus: boolean
+  ) {
+    const project: any = nexus
+      ? await DocumentNexusDocumentService.getById(projectId)
+      : await listingService.getById(projectId);
+    if (!project || project.owner !== owner) throw new Error("Project not found");
+
+    await PdfFileService.save(fileId, projectId, owner, file);
+    const pageNumber = (project.pages?.length || 0) + 1;
+    const data = { title: page.title, content: page.content, pageNumber };
+    const created: any = nexus
+      ? await DocPageService.create({ ...data, projectId })
+      : await pageService.create({ ...data, listingId: projectId });
+    const update = { pages: [...(project.pages || []), created.id] };
+    if (nexus) await DocumentNexusDocumentService.update(projectId, update);
+    else await listingService.update(projectId, update);
+
+    return { listing: { ...project, ...update }, pages: [created] };
+  }
+
   /**
    * Parses a DOCX buffer and returns structured data
    */
@@ -248,7 +276,7 @@ export class DocParserService {
     buffer: Buffer,
     originalName: string,
     ownerEmail: string,
-    options?: { workspaceId?: string; addedToNexus?: boolean }
+    options?: { workspaceId?: string; addedToNexus?: boolean; projectId?: string }
   ): Promise<any> {
     console.log(`[DOCX PERSISTENCE INFO] Starting DOCX parse for: ${originalName} (size: ${buffer.length} bytes)`);
     try {
