@@ -28,4 +28,6 @@ const upload = multer({
 
 router.post("/upload", authenticate, checkDb, upload.single("file"), DocUploadController.upload);
 
+router.get("/pdf/:id", authenticate, checkDb, DocUploadController.getPdf);
+
 export default router;

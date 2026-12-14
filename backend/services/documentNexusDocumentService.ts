@@ -1,3 +1,4 @@
+import { PdfFileService } from "./pdfFileService";
 import { 
   collection, 
   getDocs, 
@@ -186,6 +187,8 @@ export class DocumentNexusDocumentService {
     const indicesSnapshot = await getDocs(indicesQuery);
     const indicesDeletes = indicesSnapshot.docs.map(docSnap => deleteDoc(docSnap.ref));
     await Promise.all(indicesDeletes);
+
+    await PdfFileService.delete(id);
 
     // 2. Delete the document entry itself
     await deleteDoc(doc(db, "documentNexusDocuments", id));

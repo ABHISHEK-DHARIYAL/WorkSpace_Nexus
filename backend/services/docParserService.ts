@@ -4,6 +4,7 @@ import { listingService, pageService } from "../di/container";
 import { DocumentNexusDocumentService } from "./documentNexusDocumentService";
 import { DocPageService } from "./docPageService";
 import { DocIndexService } from "./docIndexService";
+import { PdfFileService } from "./pdfFileService";
 import { JSDOM } from "jsdom";
 import * as PDFParseModule from "pdf-parse";
 
@@ -69,6 +70,9 @@ export class DocParserService {
 
     console.log(`[PDF PERSISTENCE INFO] Starting PDF parse for: ${originalName} (size: ${buffer.length} bytes)`);
 
+    // Keep a copy: the parser may detach the original buffer.
+    const originalPdf = Buffer.from(buffer);
+
     try {
       // Check if it's the class-based one or the function-based one
       let pages = [];
@@ -125,6 +129,7 @@ export class DocParserService {
         }
 
         const projectId = listing.id;
+        await PdfFileService.save(projectId, ownerEmail, originalPdf);
         console.log(`[PDF PERSISTENCE INFO] Created documentNexusDocuments (projectId/documentId: "${projectId}") successfully.`);
 
         // Create the Pages under doc_pages
@@ -134,7 +139,7 @@ export class DocParserService {
           const createdPage = await DocPageService.create({
             projectId: projectId,
             title: page.title,
-            content: page.content,
+            content: `<div data-pdf="${projectId}" data-page="${page.pageNumber}"></div>${page.content}`,
             pageNumber: page.pageNumber
           });
 
@@ -194,6 +199,7 @@ export class DocParserService {
         }
 
         const projectId = listing.id;
+        await PdfFileService.save(projectId, ownerEmail, originalPdf);
         console.log(`[PDF PERSISTENCE INFO] Created workspaceHubProjects (projectId: "${projectId}") successfully.`);
 
         const createdPages = [];
@@ -202,7 +208,7 @@ export class DocParserService {
           const createdPage = await pageService.create({
             listingId: projectId,
             title: page.title,
-            content: page.content,
+            content: `<div data-pdf="${projectId}" data-page="${page.pageNumber}"></div>${page.content}`,
             pageNumber: page.pageNumber
           });
 

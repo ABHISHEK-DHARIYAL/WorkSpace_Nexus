@@ -1,3 +1,4 @@
+import PdfPage, { getPdfRef } from '../reader/PdfPage';
 import React, { useEffect, useState } from 'react';
 import { useEditor, EditorContent, Editor as TiptapEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -21,6 +22,7 @@ import { Subscript } from '@tiptap/extension-subscript';
 import { Superscript } from '@tiptap/extension-superscript';
 import { Placeholder } from '@tiptap/extension-placeholder';
 import { HighlightAnnotation, UnderlineAnnotation } from './extensions/Annotation';
+import { pasteProps } from './pasteFormatting';
 import FloatingToolbar from '../toolbar/FloatingToolbar';
 import { annotationService } from '../../services/annotationService';
 
@@ -35,7 +37,7 @@ interface EditorProps {
   onStatsChange?: (stats: { words: number; characters: number; readingTime: number }) => void;
 }
 
-const Editor: React.FC<EditorProps> = ({ 
+const TextEditor: React.FC<EditorProps> = ({ 
   content, 
   onChange, 
   listingId,
@@ -81,6 +83,7 @@ const Editor: React.FC<EditorProps> = ({
       }
     },
     editorProps: {
+      ...pasteProps,
       attributes: {
         class: `prose prose-slate max-w-none focus:outline-none min-h-[500px] ${className}`,
       },
@@ -103,6 +106,7 @@ const Editor: React.FC<EditorProps> = ({
     // Dynamically update element attributes class
     editor.setOptions({
       editorProps: {
+        ...pasteProps,
         attributes: {
           class: `prose prose-slate max-w-none focus:outline-none min-h-[500px] ${className}`,
         },
@@ -182,6 +186,12 @@ const Editor: React.FC<EditorProps> = ({
       <EditorContent editor={editor} />
     </div>
   );
+};
+
+// PDF pages show the original layout and are read-only, so the editor never rewrites them.
+const Editor: React.FC<EditorProps> = (props) => {
+  const pdf = getPdfRef(props.content);
+  return pdf ? <PdfPage {...pdf} /> : <TextEditor {...props} />;
 };
 
 export default Editor;

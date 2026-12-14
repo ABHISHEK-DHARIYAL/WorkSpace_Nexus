@@ -1,3 +1,4 @@
+import PdfPage, { getPdfRef } from './PdfPage';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -272,6 +273,7 @@ const Reader: React.FC<ReaderProps> = ({
         <motion.div 
           className={`w-full ${maxWidth} transition-all duration-500 ${rulerMode ? 'border-l-2 border-[#eee1ba]/20 pl-8' : ''}`}
         >
+          {getPdfRef(content) ? <PdfPage {...getPdfRef(content)!} /> : (
           <div 
             className={`prose prose-lg max-w-none transition-all duration-300 ${theme === 'dark' ? 'prose-invert' : 'prose-slate'}`}
             style={{ 
@@ -282,6 +284,7 @@ const Reader: React.FC<ReaderProps> = ({
             onDoubleClick={handleContentDoubleClick}
             dangerouslySetInnerHTML={{ __html: content }}
           />
+          )}
         </motion.div>
       </div>
 

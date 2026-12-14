@@ -1,3 +1,4 @@
+import { PdfFileService } from './pdfFileService';
 import { IListingProjectRepository, ListingRecord } from '../repositories/IListingProjectRepository';
 import { IWorkspaceRepository } from '../repositories/IWorkspaceRepository';
 import { IListingService, CreateListingInput, SearchResults } from './IListingService';
@@ -64,6 +65,7 @@ export class ListingServiceImpl implements IListingService {
 
   async delete(id: string): Promise<void> {
     await this.listingRepo.delete(id);
+    await PdfFileService.delete(id);
   }
 
   async searchInWorkspace(workspaceId: string, searchTerm: string, owner: string): Promise<SearchResults> {

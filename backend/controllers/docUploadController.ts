@@ -1,9 +1,21 @@
 import { Request, Response } from "express";
 import { DocParserService } from "../services/docParserService";
+import { PdfFileService } from "../services/pdfFileService";
 import { sendSuccess, sendError } from "../utils/response";
 import { AuthRequest } from "../middleware/auth";
 
 export class DocUploadController {
+  static async getPdf(req: AuthRequest, res: Response) {
+    try {
+      const file = await PdfFileService.get(req.params.id, req.user.email);
+      if (!file) return sendError(res, "PDF not found", 404);
+      res.type("application/pdf").send(file);
+    } catch (error: any) {
+      console.error("PDF Fetch Error:", error);
+      sendError(res, "Failed to load PDF");
+    }
+  }
+
   static async upload(req: AuthRequest, res: Response) {
     try {
       if (!req.file) {
